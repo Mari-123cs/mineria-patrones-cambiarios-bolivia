@@ -259,9 +259,7 @@ El análisis temporal permite distinguir entidades con comportamientos persisten
 
 Entre las limitaciones se encuentran la extensión del período analizado, la agregación de operaciones por cotización, la existencia de montos no informados y la separación moderada de los clusters. Los resultados son exploratorios y no permiten establecer relaciones causales ni generalizar automáticamente a otros períodos.
 
-## Declaración de uso de inteligencia artificial
-
-Se utilizó ChatGPT como herramienta de apoyo para la redacción del informe y correciones estéticas del Dashboard. 
+ 
 
 # Referencias
 
