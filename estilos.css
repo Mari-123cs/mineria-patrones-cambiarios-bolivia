@@ -1,0 +1,27 @@
+body { background-color: #F4F6F9; }
+.navbar { background-color: #173F5F !important; }
+.navbar-brand { color: white !important; }
+.navbar-nav > li > a { color: white !important; }
+.navbar-nav > .active > a {
+       background-color: #168F91 !important;
+    }
+.value-box {
+       border-radius: 10px;
+       box-shadow: 0 3px 8px rgba(0,0,0,0.10);
+    }
+.value-box .value,
+     .value-box .caption {
+       color: white !important;
+    }
+.chart-wrapper {
+       border-radius: 10px;
+       box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+.chart-title {
+       color: #173F5F;
+       font-weight: 600;
+       font-size: 16px;
+    }
+body {
+       font-family: 'Segoe UI', Arial, sans-serif;
+    }

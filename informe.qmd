@@ -1,0 +1,267 @@
+---
+title: "Caracterización de patrones cambiarios de las entidades bancarias de Bolivia"
+subtitle: "Aplicación de PCA y métodos de agrupamiento"
+author: "Mariana Canaviri"
+lang: es
+format:
+  pdf:
+    documentclass: article
+    papersize: a4
+    geometry: margin=2cm
+    fontsize: 10pt
+    colorlinks: true
+    number-sections: true
+    fig-pos: H
+bibliography: referencias.bib
+execute:
+  echo: false
+  warning: false
+  message: false
+editor: source
+---
+
+```{r}
+library(tidyverse)
+library(knitr)
+
+datos <- read_csv("datos/procesados/resultados_clustering.csv")
+tco <- read_csv("datos/procesados/tco.csv")
+pca <- read_csv("datos/procesados/resultados_pca.csv")
+perfiles <- read_csv("datos/procesados/perfil_clusters.csv")
+modelos <- read_csv("datos/procesados/comparacion_modelos.csv")
+ari <- read_csv("datos/procesados/validacion_ari.csv")
+```
+
+# Introducción
+
+El comportamiento de las operaciones cambiarias de las entidades bancarias constituye una fuente de información relevante para comprender la dinámica del mercado de divisas en Bolivia. Las diferencias en los volúmenes negociados, la frecuencia de las transacciones y las cotizaciones permiten identificar distintos patrones de actividad financiera.
+
+La disponibilidad de información desagregada proporciona una oportunidad para aplicar técnicas de minería de datos orientadas al reconocimiento de patrones que no necesariamente resultan evidentes mediante un análisis descriptivo convencional.
+
+En este contexto, la presente investigación aplica técnicas de aprendizaje no supervisado para caracterizar el comportamiento cambiario de 14 entidades bancarias de Bolivia, utilizando los microdatos publicados por el Banco Central de Bolivia (BCB), correspondientes al período comprendido entre el 26 de junio y el 8 de diciembre de 2026.
+
+## Objetivo general
+
+Identificar y caracterizar patrones de comportamiento cambiario de las entidades bancarias de Bolivia mediante técnicas de reducción de dimensionalidad y agrupamiento.
+
+## Objetivos específicos
+
+- Construir una base de datos consolidada a partir de los microdatos cambiarios publicados por el BCB.
+- Identificar las principales dimensiones del comportamiento cambiario mediante el análisis de componentes principales.
+- Segmentar las observaciones banco-día mediante métodos de agrupamiento.
+- Evaluar la consistencia de los resultados y desarrollar un dashboard interactivo para su visualización.
+
+# Metodología
+
+La investigación adopta un enfoque cuantitativo, exploratorio y descriptivo, basado en la metodología CRISP-DM, que comprende seis fases: comprensión del negocio, comprensión de los datos, preparación, modelado, evaluación y despliegue [@chapman2000].
+
+## Comprensión y preparación de los datos
+
+La fuente primaria corresponde a los microdatos del Tipo de Cambio Oficial del dólar estadounidense publicados por el BCB [@bcb2026].
+
+La base original contiene 8.270 registros y 33 variables. Mediante un proceso de limpieza y transformación se separaron las cotizaciones, los totales diarios y el tipo de cambio oficial de referencia.
+
+La transformación de formato ancho a largo permitió identificar 112.588 combinaciones de banco, fecha y cotización, de las cuales 99.408 correspondían a registros sin actividad reportada.
+
+Se identificaron 13 registros con número de transacciones informado, pero sin monto disponible. Estos valores se conservaron como faltantes en la base detallada.
+
+La conciliación con los totales publicados permitió verificar la coincidencia del número de transacciones en las 114 fechas analizadas. La diferencia monetaria absoluta acumulada fue de USD 0,92, compatible con efectos de redondeo.
+
+Finalmente, mediante la agregación por entidad bancaria y fecha de corte, se construyó una base de 1.562 observaciones banco-día y 18 variables, sobre la cual se desarrollaron los modelos.
+
+# Análisis exploratorio
+
+Durante el período analizado se registraron 223.757 transacciones y un volumen acumulado conocido de USD 4.341 millones.
+
+Se identificó una elevada heterogeneidad entre las entidades bancarias. Banco BISA concentró aproximadamente el 30,6% del volumen acumulado reportado.
+
+La distribución del volumen diario presentó una marcada asimetría positiva. Mediante el rango intercuartílico se identificaron 127 observaciones atípicas, equivalentes al 8,13% de la muestra. Estas observaciones fueron conservadas debido a su potencial relevancia económica y a la ausencia de evidencia que permitiera clasificarlas como errores.
+
+```{r}
+#| fig-cap: "Volumen acumulado de operaciones por entidad bancaria."
+#| fig-width: 7
+#| fig-height: 3
+
+datos %>%
+  group_by(banco) %>%
+  summarise(
+    volumen = sum(volumen_usd) / 1e6,
+    .groups = "drop"
+  ) %>%
+  ggplot(aes(
+    x = reorder(toupper(banco), volumen),
+    y = volumen
+  )) +
+  geom_col(fill = "#20639B") +
+  coord_flip() +
+  labs(
+    x = NULL,
+    y = "Millones de USD",
+    caption = "Fuente: Elaboración propia con datos del BCB."
+  ) +
+  theme_minimal(base_size = 9)
+```
+
+Se aplicó la transformación logarítmica $X'=\ln(1+X)$ a las variables de volumen, transacciones, monto promedio y número de cotizaciones, con el propósito de reducir la influencia de los valores extremos.
+
+# Análisis de componentes principales
+
+El análisis de componentes principales (PCA) permite sintetizar la información de variables correlacionadas mediante nuevas dimensiones ortogonales que maximizan sucesivamente la varianza explicada [@jolliffe2016].
+
+A partir del análisis de correlaciones y de criterios económicos se seleccionaron seis variables: volumen, transacciones y cotizaciones transformadas logarítmicamente, desviación estándar cambiaria, diferencial porcentual respecto al TCO y participación diaria.
+
+Las variables fueron estandarizadas mediante:
+
+$$
+Z_{ij}=\frac{X_{ij}-\bar{X}_j}{s_j}
+$$
+
+La estimación del PCA permitió obtener los siguientes resultados:
+
+```{r}
+kable(
+  pca %>%
+    transmute(
+      Componente = componente,
+      Autovalor = autovalor,
+      `Varianza (%)` = varianza,
+      `Acumulada (%)` = acumulada
+    ),
+  digits = 2,
+  caption = "Resultados del análisis de componentes principales."
+)
+```
+
+Aunque el criterio de Kaiser sugiere conservar únicamente el primer componente, se seleccionaron tres componentes mediante un umbral de varianza acumulada superior al 80%.
+
+Los tres componentes explican conjuntamente el 86,17% de la variabilidad total, permitiendo reducir la dimensionalidad en un 50%.
+
+El primer componente representa principalmente la intensidad operativa; el segundo, el posicionamiento cambiario respecto al TCO; y el tercero, la dispersión de las cotizaciones en contraste con el diferencial cambiario.
+
+# Agrupamiento de patrones cambiarios
+
+Se aplicó el algoritmo K-means sobre los scores de los tres componentes principales retenidos, utilizando la distancia euclidiana y sin volver a estandarizar los componentes.
+
+El algoritmo minimiza la suma de cuadrados de las distancias entre las observaciones y los centroides de sus respectivos grupos:
+
+$$
+WSS=\sum_{j=1}^{k}\sum_{i\in C_j}
+\lVert x_i-\mu_j\rVert^2
+$$
+
+La selección del número de grupos se realizó mediante el método del codo y el coeficiente de Silhouette [@rousseeuw1987]. Los resultados respaldaron una solución de dos clusters.
+
+```{r}
+#| fig-cap: "Agrupamiento de observaciones banco-día mediante K-means."
+#| fig-width: 7
+#| fig-height: 3
+
+ggplot(datos, aes(
+  x = PC1,
+  y = PC2,
+  color = perfil
+)) +
+  geom_point(size = 1.2, alpha = 0.6) +
+  scale_color_manual(
+    values = c(
+      "Baja intensidad" = "#FA8072",
+      "Alta intensidad" = "#00AEB5"
+    )
+  ) +
+  labs(
+    x = "PC1 - Intensidad operativa",
+    y = "PC2 - Posicionamiento cambiario",
+    color = NULL,
+    caption = "Fuente: Elaboración propia con datos del BCB."
+  ) +
+  theme_minimal(base_size = 9) +
+  theme(legend.position = "bottom")
+```
+
+## Caracterización económica
+
+El modelo identificó dos perfiles diferenciados principalmente por su intensidad operativa.
+
+```{r}
+tabla_perfiles <- data.frame(
+  Indicador = c(
+    "Observaciones",
+    "Participación en la muestra (%)",
+    "Volumen medio (USD)",
+    "Transacciones medias",
+    "Cotizaciones medias",
+    "Dispersión cambiaria",
+    "Diferencial respecto al TCO (%)",
+    "Participación diaria media (%)"
+  ),
+  `Baja intensidad` = c(
+    "708", "45,33", "137.217", "19,7",
+    "1,94", "0,132", "-2,63", "0,439"
+  ),
+  `Alta intensidad` = c(
+    "854", "54,67", "4.969.418", "246",
+    "13,8", "0,414", "0,103", "13,0"
+  ),
+  check.names = FALSE
+)
+
+kable(
+  tabla_perfiles,
+  caption = "Caracterización económica de los perfiles cambiarios."
+)
+```
+
+El perfil de alta intensidad presenta un volumen medio diario aproximadamente 36 veces superior al perfil de baja intensidad. Asimismo, registra una mayor frecuencia de transacciones, dispersión de cotizaciones y participación relativa.
+
+Las observaciones de alta intensidad presentan, en promedio, un diferencial más próximo a cero respecto al TCO de referencia.
+
+# Evaluación y validación
+
+Se compararon tres métodos de agrupamiento utilizando los mismos componentes principales y dos clusters.
+
+```{r}
+kable(
+  modelos,
+  digits = 4,
+  caption = "Comparación de métodos mediante Silhouette."
+)
+```
+
+Si bien K-medoids obtuvo el mayor coeficiente de Silhouette, la diferencia respecto a K-means fue reducida. Se mantuvo K-means como modelo principal debido a su facilidad de interpretación mediante centroides.
+
+La concordancia entre los agrupamientos se evaluó mediante el índice de Rand Ajustado (ARI) [@hubert1985].
+
+```{r}
+kable(
+  ari,
+  digits = 4,
+  caption = "Validación mediante el índice de Rand Ajustado."
+)
+```
+
+El ARI de 0,9949 entre K-means con PCA y K-means sin reducción dimensional evidencia una concordancia casi perfecta entre ambas clasificaciones dentro de la muestra analizada.
+
+# Despliegue
+
+Los resultados fueron incorporados en un dashboard interactivo desarrollado en R mediante flexdashboard, Plotly, DT y Crosstalk.
+
+El observatorio contiene cinco secciones: panorama general, entidades bancarias, componentes principales, perfiles cambiarios y validación metodológica. Asimismo, permite explorar las operaciones mediante filtros por entidad bancaria y rango de fechas.
+
+# Conclusiones
+
+La aplicación de técnicas de minería de datos permitió identificar dos perfiles de comportamiento cambiario diferenciados principalmente por la intensidad operativa.
+
+El PCA permitió sintetizar seis variables en tres componentes, conservando el 86,17% de la varianza total. La reducción dimensional mantuvo prácticamente inalterada la estructura del agrupamiento.
+
+Los resultados muestran una asociación entre el volumen de operaciones, la frecuencia de transacciones, la dispersión cambiaria y el posicionamiento respecto al TCO de referencia.
+
+El análisis temporal permite distinguir entidades con comportamientos persistentes y otras que alternan entre ambos perfiles.
+
+Entre las limitaciones se encuentran la extensión del período analizado, la agregación de operaciones por cotización, la existencia de montos no informados y la separación moderada de los clusters. Los resultados son exploratorios y no permiten establecer relaciones causales ni generalizar automáticamente a otros períodos.
+
+## Declaración de uso de inteligencia artificial
+
+Se utilizó ChatGPT como herramienta de apoyo para la redacción del informe y correciones estéticas del Dashboard. 
+
+# Referencias
+
