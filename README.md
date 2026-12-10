@@ -106,7 +106,11 @@ El observatorio está compuesto por cinco secciones:
 
 Incluye gráficos interactivos, tablas dinámicas y filtros por entidad bancaria y rango de fechas.
 
-El dashboard se encuentra en el archivo `index.html`. Su publicación mediante GitHub Pages está pendiente de activación.
+**Acceso al dashboard interactivo:**
+
+[Observatorio de Patrones Cambiarios de Bolivia](https://mari-123cs.github.io/mineria-patrones-cambiarios-bolivia/)
+
+El dashboard se encuentra publicado mediante GitHub Pages y puede ser consultado desde cualquier navegador, sin necesidad de instalar R o RStudio.
 
 ## 7. Informe académico
 
