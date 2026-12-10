@@ -1,0 +1,4 @@
+comparacion,ari
+K-means vs K-medoids,0.8123619660306816
+K-means vs Ward,0.798577106221574
+K-means con PCA vs sin PCA,0.9948812859649705
